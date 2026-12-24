@@ -1,4 +1,4 @@
-from flask import Flask, request, send_file, jsonify
+from flask import Flask, render_template, request, send_file, jsonify
 import yt_dlp
 import os
 import re
@@ -14,7 +14,7 @@ os.makedirs(DOWNLOADS, exist_ok=True)
 
 @app.route("/")
 def home():
-    return send_file(os.path.join(BASE, "index.html"))
+    return render_template("index.html")
 
 @app.route("/api/download", methods=["POST"])
 def download():
@@ -25,11 +25,9 @@ def download():
         parsed = urlparse(url)
         host = parsed.hostname or ""
 
-        if (
-            parsed.scheme != "https"
-            or host not in ("instagram.com", "www.instagram.com", "m.instagram.com")
-            or not re.match(r"^/(reel|reels|p|tv)/[A-Za-z0-9_-]+/?$", parsed.path)
-        ):
+        if (parsed.scheme != "https" or
+            host not in ("instagram.com", "www.instagram.com", "m.instagram.com") or
+            not re.match(r"^/(reel|reels|p|tv)/[A-Za-z0-9_-]+/?$", parsed.path)):
             return jsonify({"error": "Invalid Instagram URL"}), 400
 
         folder = tempfile.mkdtemp(dir=DOWNLOADS)
@@ -51,17 +49,14 @@ def download():
             raise Exception("Video not found")
 
         filepath = os.path.join(folder, files[0])
-        response = send_file(
-            filepath,
-            as_attachment=True,
-            download_name="InstaSave.mp4"
-        )
-        response.call_on_close(
-            lambda: shutil.rmtree(folder, ignore_errors=True)
-        )
+        response = send_file(filepath, as_attachment=True, download_name="InstaSave.mp4")
+        response.call_on_close(lambda: shutil.rmtree(folder, ignore_errors=True))
         return response
 
     except Exception:
         if 'folder' in locals():
             shutil.rmtree(folder, ignore_errors=True)
         return jsonify({"error": "Video unavailable or restricted."}), 422
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
